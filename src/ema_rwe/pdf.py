@@ -890,9 +890,15 @@ CODE_TOKEN = re.compile(r"\b(?:[A-Z]\d{2}[A-Z]{2}\d{2}|[A-Z]\d{2}(?:\.\d{1,4})?|
 CODE_PAGE_MIN = 8
 
 
-def lists_codes(text: str) -> bool:
+def lists_codes(text: str, token: re.Pattern = CODE_TOKEN) -> bool:
     """Text listing codes (ATC, ICD-10, dotted ICD-9): at least CODE_PAGE_MIN distinct ones (spec v1.32)."""
-    return len(set(CODE_TOKEN.findall(text))) >= CODE_PAGE_MIN
+    return len(set(token.findall(text))) >= CODE_PAGE_MIN
+
+
+# OMOP concept IDs are bare integers, so they count as codes only under a heading whose text names a concept ID
+# column (spec v1.34); five digits and more leave out years, and a number after '/' is a link's record number.
+CONCEPT_ID_WORDS = r"\bconcept[ _-]?ids?\b"
+CONCEPT_ID_TOKEN = re.compile(CODE_TOKEN.pattern + r"|(?<!/)\b\d{5,9}\b")
 
 
 def code_pages(pages: list[Page]) -> list[int]:
@@ -914,6 +920,7 @@ CODE_SYSTEMS = (
     ("OPCS-4", r"\bOPCS\b", None, False),
     ("Read", r"\bRead (?:codes?|terms?|v[23]|version)\b|\bCTV3\b", None, False),
     ("SNOMED CT", r"\bSNOMED\b", None, False),
+    ("OMOP", CONCEPT_ID_WORDS, None, False),
 )
 _SYSTEMS = [
     (name, re.compile(words, re.IGNORECASE), re.compile(shape) if shape else None, own)
@@ -984,18 +991,19 @@ def protocol_locations(pages: list[Page]) -> dict:
         title = heading.split(" / ")[
             -1
         ]  # the deepest: 'Annex 2. Code lists / 16.4.1.3 Lung disease' is a chapter
+        token = CONCEPT_ID_TOKEN if re.search(CONCEPT_ID_WORDS, _joined(group), re.IGNORECASE) else CODE_TOKEN
         if role == "appendix" and TERM_LIST_TITLE.search(title):
-            coded = len(set(CODE_TOKEN.findall(_joined(group)))) >= 3
+            coded = len(set(token.findall(_joined(group)))) >= 3
             runs = [("codes" if coded else "terms", group)]
-        elif CODE_TITLE.search(title) and CODE_TOKEN.search(_joined(group)):
+        elif CODE_TITLE.search(title) and token.search(_joined(group)):
             runs = [("codes", group)]  # titled as codes ('17.4.1.2.1 ICD-10-CM Codes'): a table even if short
         else:
             runs = [
                 ("codes", run)
                 for has_codes, run in (
-                    (k, list(r)) for k, r in groupby(group, key=lambda c: bool(CODE_TOKEN.search(c["text"])))
+                    (k, list(r)) for k, r in groupby(group, key=lambda c: bool(token.search(c["text"])))
                 )
-                if has_codes and lists_codes(_joined(run))
+                if has_codes and lists_codes(_joined(run), token)
             ]
         for kind, run in runs:
             previous = tables[-1] if tables else None
