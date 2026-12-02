@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- OMOP concept ID tables (spec v1.34): under a heading whose text names a concept ID column, integers of five
+  to nine digits count as codes, so DARWIN EU and other OMOP protocols get `code_table` rows (system mark
+  `OMOP`). Stored locations of rule version 1 are built again on the next `find_facts` naming the study.
 - Code table locations (spec v1.33): `find_facts` / `facts` take item kinds `code_table` (where a kept PDF
   lists codes or terms: heading, first and last page with no page limit, coding-system marks, a verbatim
   heading quote) and `section_map` (method, definition and appendix chapters with their pages). They are

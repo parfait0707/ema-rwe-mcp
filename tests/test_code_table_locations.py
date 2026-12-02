@@ -80,6 +80,36 @@ def test_a_few_codes_in_running_text_are_not_a_code_table():
     assert protocol_locations(pages)["code_tables"] == []
 
 
+def concept_ids(first: int, count: int = 10) -> str:
+    """count OMOP concept ID lines, first upward."""
+    return "\n".join(f"Phenotype {i}   Condition {i}   {first + i}   SNOMED" for i in range(count))
+
+
+def test_an_omop_concept_id_table_is_a_code_table_across_pages_without_the_column_header():
+    title = "ANNEX III: List of standalone documents"
+    header = f"{title}\nTable S1. Phenotype   Concept name   Concept id   Vocabulary\n"
+    pages = [annex_page(1, title, header + concept_ids(40484648)), annex_page(2, title, concept_ids(4026032))]
+    (table,) = protocol_locations(pages)["code_tables"]
+    assert (table["kind"], table["page"], table["end_page"]) == ("codes", 1, 2)
+    assert "OMOP" in table["systems"]
+
+
+def test_numbers_without_a_concept_id_column_are_not_a_code_table():
+    title = "Annex 4 Sample sizes"
+    counts = "\n".join(f"Site {i}   {120000 + 731 * i} patients" for i in range(10))
+    pages = [annex_page(1, title, f"{title}\n{counts}")]
+    assert protocol_locations(pages)["code_tables"] == []
+
+
+def test_record_numbers_in_links_are_not_concept_ids():
+    title = "Annex 1 Description of data sources"
+    links = "\n".join(
+        f"Catalogue entry: https://catalogues.example.eu/data-source/{1111200 + i}" for i in range(10)
+    )
+    pages = [annex_page(1, title, f"{title}\nDiagnoses are mapped with the concept_id field.\n{links}")]
+    assert protocol_locations(pages)["code_tables"] == []
+
+
 def test_a_title_printed_a_page_before_its_bookmark_joins_the_bookmarks_row():
     parent = f"{ANNEX} / 16.4.1.3 Chronic lung disease"
     child = f"{parent} / 16.4.1.3.1 ICD-10-CM Codes"

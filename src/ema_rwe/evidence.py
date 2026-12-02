@@ -40,7 +40,7 @@ FACT_KINDS = (*(kind for _, kind in FACT_FIELDS), "missing")
 LOCATION_KINDS = ("code_table", "section_map")
 ITEM_KINDS = (*FACT_KINDS, *LOCATION_KINDS)
 # Version of protocol_locations' rules: a stored result of another version is built again.
-LOCATIONS_VERSION = 1
+LOCATIONS_VERSION = 2
 ItemKind = Literal[ITEM_KINDS]
 MAX_FACTS = 1000
 QUOTE_NOTE = "The quote is shown once this PDF is kept locally (get_protocol)."
