@@ -1324,3 +1324,12 @@ PDF 取得先ディレクトリ名から X/Y が推測可能だった（P）、�
 - 前の公開ファイル（gzip 13 MB、manifest）を控えてから、`gh release upload data-20261102 --clobber` で差し替えた。取り直して `--verify` が通った（`verified 20261102`、3,343 研究）。
 - 利用者の側の確認：前の公開ファイルを展開した DB を `EMA_DB_PATH` に指定し、実際の GitHub に対して `update-catalogue --check` が `available`（current・latest とも 20261102）、`update-catalogue` が `updated`、次の `--check` が `up_to_date` を返した。その DB で `facts --source-type` は、claims 33,789 件（552 研究）、ehr 32,506 件（651 研究）、registry 18,872 件（385 研究）をすべて `prebuilt` で返し、通信は 0 回。
 - 未確認：v0.6.0 のサーバーは同じ日付を取らないため、この差し替えは v0.6.0 には届かない（spec v1.35 の 5）。利用者データフォルダの DB が起動後の更新で当てる流れは、v0.7.0 の公開後に確かめる。
+
+## 2026-12-03 v0.7.0 の公開前の整合性の監査
+
+- 機械的な検査（`consistency_scan.py --previous v0.6.0`）：版の上げ、CHANGELOG の節はあり、切れたリンク 0。0.6.0 を書いた 17 か所は、日付のある記録（research、validation、spec v1.31）とテストの固定値で、直していない。
+- v0.6.0 以降の変更（spec v1.32〜v1.35）と、README、README_DEV、AGENTS.md、mcp-workflow.md、release.md、設定の見本、MCP の説明文、CLI のヘルプを、読み取りだけのサブエージェントで照らし合わせた。誤りは 0、欠けは 2、細かい点は 2 で、4 件とも直した。
+  - README_DEV.md の更新の経路 2 に、同じ日付の作り直しを取り込む条件（spec v1.35）を足した。
+  - README.md に、配布された事実は同梱 DB に入っておらず、起動後のカタログ更新で届くことを足した。
+  - CLI：`export-facts --source-type` のヘルプ（指定しなければ全種別）を足し、`update-catalogue --check` のヘルプに作り直しを足した。
+- `uv run scripts/check.py`（全項目）が通った。

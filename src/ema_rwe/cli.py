@@ -94,7 +94,11 @@ def parser():
         help="Write distributed facts (positions, no quotes) from local analyses and PDFs into a database",
     )
     export.add_argument("--output", type=Path, required=True, help="Database to write prebuilt_facts into")
-    export.add_argument("--source-type", choices=get_args(SourceType))
+    export.add_argument(
+        "--source-type",
+        choices=get_args(SourceType),
+        help="Only studies of this catalogue source type (default: every analysed study)",
+    )
     merge = commands.add_parser(
         "merge-observations", help="Add another database's protocol observations (e.g. a backfill run) here"
     )
@@ -104,7 +108,9 @@ def parser():
         "update-catalogue",
         help="Take the newest catalogue snapshot published on GitHub (analyses, answers and PDFs are kept)",
     )
-    update.add_argument("--check", action="store_true", help="Only report whether a newer snapshot exists")
+    update.add_argument(
+        "--check", action="store_true", help="Only report whether a newer (or rebuilt) snapshot exists"
+    )
     update.add_argument("--file", type=Path, help="A downloaded ema-catalogue-<date>.sqlite3.gz (no request)")
     update.add_argument("--manifest", type=Path, help="The manifest.json published with --file")
     search = commands.add_parser("search")
