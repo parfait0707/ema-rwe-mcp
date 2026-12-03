@@ -240,7 +240,7 @@ def update_catalogue(
                     return _record(settings, outcome, "no_snapshot", "No catalogue snapshot is published.")
                 outcome["latest_snapshot"] = release["snapshot"]
             current = outcome["current_snapshot"]
-            if current and outcome["latest_snapshot"] <= current:
+            if current and outcome["latest_snapshot"] < current:
                 return _record(settings, outcome, "up_to_date")
             if not archive:
                 described = json.loads(_get(client, release["manifest_url"], MAX_MANIFEST_BYTES))
@@ -248,6 +248,10 @@ def update_catalogue(
                     raise RWEError(
                         "SNAPSHOT_INVALID", "The manifest describes another snapshot than its release."
                     )
+            # The same exports rebuilt later (new distributed facts) carry a newer import (spec v1.35).
+            rebuilt = (latest_import(settings.db_path) or "") < str(described.get("latest_import") or "")
+            if current == outcome["latest_snapshot"] and not rebuilt:
+                return _record(settings, outcome, "up_to_date")
             needs = _version_tuple(str(described.get("min_app_version", "0")))
             if described.get("schema_version") != SCHEMA_VERSION or needs > _version_tuple(
                 version("ema-rwe-mcp")

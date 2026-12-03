@@ -63,6 +63,8 @@ gh repo edit parfait0707/ema-rwe-mcp --visibility public --accept-visibility-cha
 6. 公開したファイルを取り直して照合する：`gh release download data-<YYYYMMDD> -D <一時フォルダ>` の後、`uv run scripts/build_catalogue_snapshot.py --verify <一時フォルダ>`。
 7. 利用者の側から見えることを確かめる：前の日付の DB（手順 1 の時点の複製など）で `uv run ema-rwe update-catalogue --check` が `available` と新しい日付の `latest_snapshot` を返し、`uv run ema-rwe update-catalogue` が `updated` を返す。
 
+同じ日付のスナップショットを作り直したとき（配る事実を足したときなど）は、手順 4 で作り直し、手順 5 の代わりに `gh release upload data-<YYYYMMDD> --clobber <gzip> <manifest.json>` で既存のリリースのファイルを差し替える。差し替える前に、前のファイルを `gh release download data-<YYYYMMDD> -D <控え>` で控える。v0.7.0 以降のサーバーは、manifest の `latest_import` が手元の DB の取り込みより新しければ、同じ日付でも取って当てる（spec v1.35）。手順 7 は、前の作り直しを当てた DB で `update-catalogue --check` が `available` を返すことで確かめる。v0.6 以前は同じ日付を取らない。
+
 スナップショットのスキーマの版がアプリと違うと、利用者のサーバーは取り込まず、`app_update_required` を記録する。スキーマを変えるアプリの版を出したら、その版でスナップショットを作り直して公開する。
 
 ## 公開後の確認

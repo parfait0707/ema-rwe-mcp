@@ -18,7 +18,7 @@ from pathlib import Path
 from .config import Settings
 from .domain import RWEError
 from .service import Service, source_type_from_filename
-from .storage import SCHEMA_VERSION, Repository, merge_bundle_observations
+from .storage import SCHEMA_VERSION, Repository, latest_import, merge_bundle_observations
 
 MANIFEST_VERSION = 1
 MAX_DATABASE_BYTES = 4 << 30
@@ -140,6 +140,8 @@ def build_snapshot(
         "observed_studies": observed,
         "backfilled_studies": backfilled or 0,
         "prebuilt_facts": len(Repository(database).prebuilt_facts()),
+        # Tells a rebuild of the same exports (new facts) from the copy a server already holds (spec v1.35).
+        "latest_import": latest_import(database),
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     return manifest
