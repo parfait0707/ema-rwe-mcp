@@ -1333,3 +1333,11 @@ PDF 取得先ディレクトリ名から X/Y が推測可能だった（P）、�
   - README.md に、配布された事実は同梱 DB に入っておらず、起動後のカタログ更新で届くことを足した。
   - CLI：`export-facts --source-type` のヘルプ（指定しなければ全種別）を足し、`update-catalogue --check` のヘルプに作り直しを足した。
 - `uv run scripts/check.py`（全項目）が通った。
+
+## 2026-12-03 v0.7.0 の公開後の確認
+
+- タグ `v0.7.0`（`bc85ecf`）を push し、GitHub のリリースを作った。stamp は tree `c78a2b2`。
+- 空のデータフォルダ（`XDG_DATA_HOME`、`XDG_CACHE_HOME`、`UV_CACHE_DIR` を作業用フォルダに向けた）で `uvx --from git+...@v0.7.0 ema-rwe --help` が動いた。パッケージはタグから作られ、同梱 DB（45 MB）が利用者データフォルダに置かれた。
+- 同じフォルダで `update-catalogue` が、同梱 DB（20261102、事実なし）に作り直した data-20261102 を当てた（`applied_snapshot` 20261102、DB 136 MB）。続く確認は `up_to_date`、`latest_app_version` は 0.7.0。`facts --source-type` は claims 33,789 件（560 研究のうち事実なし 8）、ehr 32,506 件（661 研究のうち 10）、registry 18,872 件（396 研究のうち 11）をすべて `prebuilt` で返し、通信は 0 回。
+- 注意：この開発用コンテナは `PYTHONPATH=/workspace/src` を設定しているため、`uvx` で入れたパッケージもチェックアウトのソースを読み、チェックアウトの `data/ema.sqlite3` を更新した。1 回目の確認はこれで無効になり、そのファイルは `git restore` で戻した。公開後の確認は `PYTHONPATH` を外して行う。
+- 未確認：サーバーの起動時に自動で当たる経路（`EMA_CATALOGUE_UPDATE=apply`、1 日 1 回）は CLI の `update-catalogue` で代えた。両方とも `catalogue_update.update_catalogue` を通る。
