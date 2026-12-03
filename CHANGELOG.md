@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Rebuilt snapshots (spec v1.35): a manifest records its database's `latest_import`; a server takes a
+  snapshot of the date it already holds when that import is newer than its own, so the same exports rebuilt
+  with new distributed facts (claims, ehr and registry) reach it. A manifest without the field changes nothing.
 - OMOP concept ID tables (spec v1.34): under a heading whose text names a concept ID column, integers of five
   to nine digits count as codes, so DARWIN EU and other OMOP protocols get `code_table` rows (system mark
   `OMOP`). Stored locations of rule version 1 are built again on the next `find_facts` naming the study.

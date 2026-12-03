@@ -96,11 +96,29 @@ def test_newer_snapshot_replaces_the_catalogue_and_keeps_the_users_work(settings
     status = Service(settings).catalogue_status()
     assert status["catalogue_snapshot"] == "20261101" and status["update"]["result"] == "updated"
     assert status["update"]["mode"] == "apply" and status["update"]["automatic"] is False
-    # Asking again costs one small request and downloads nothing
+    # Asking again downloads nothing: the release list and, for the same date, its small manifest
     github.seen.clear()
     again = update_catalogue(settings, client=github.client())
-    assert again["result"] == "up_to_date" and len(github.seen) == 1
+    assert again["result"] == "up_to_date" and not any(p.endswith("snapshot.gz") for p in github.seen)
     assert again["applied_snapshot"] == "20261101"  # what was applied stays on record
+
+
+def test_the_same_exports_rebuilt_later_are_applied_once(settings, github, exports, tmp_path):  # noqa: F811
+    """A snapshot of the same date rebuilt with new distributed facts reaches a server that holds the first
+    build, and only once (spec v1.35)."""
+    assert update_catalogue(settings, client=github.client())["result"] == "updated"
+    rebuilt = build_snapshot(exports, "20261101", tmp_path / "rebuilt", None)
+    assert rebuilt["latest_import"] > github.manifest["latest_import"]
+    github.manifest = rebuilt
+    github.archive = (tmp_path / "rebuilt" / rebuilt["compressed"]["name"]).read_bytes()
+    assert update_catalogue(settings, client=github.client())["result"] == "updated"
+    assert update_catalogue(settings, client=github.client())["result"] == "up_to_date"
+
+
+def test_a_manifest_without_latest_import_of_the_same_date_is_up_to_date(settings, github):
+    assert update_catalogue(settings, client=github.client())["result"] == "updated"
+    del github.manifest["latest_import"]
+    assert update_catalogue(settings, client=github.client())["result"] == "up_to_date"
 
 
 def test_check_reports_a_newer_snapshot_without_taking_it(settings, github):
