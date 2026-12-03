@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-03)
+
+Distributed facts for claims, ehr and registry: the catalogue snapshot data-20261102 was rebuilt with
+126,405 fact rows from 1,197 studies, and 0.7.0 takes that rebuild on its first daily update (spec v1.35),
+so `find_facts` answers from stored facts without reading PDFs.
+
 
 - Rebuilt snapshots (spec v1.35): a manifest records its database's `latest_import`; a server takes a
   snapshot of the date it already holds when that import is newer than its own, so the same exports rebuilt
