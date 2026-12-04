@@ -849,6 +849,18 @@ def latest_import(path: Path, immutable: bool = False) -> str | None:
         return None
 
 
+def prebuilt_fact_count(path: Path) -> int:
+    """Rows of distributed facts in the database; 0 when it has none, no table or cannot be read."""
+    try:
+        db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            return db.execute("SELECT COUNT(*) FROM prebuilt_facts").fetchone()[0]
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return 0
+
+
 def current_exposures(observation: dict, study: Study) -> list[dict]:
     """Observed medicines that still apply: text matches only while the export lists no medicine."""
     return [
@@ -943,17 +955,20 @@ def merge_bundle_observations(bundled: Path, dest: Path, strict: bool = False) -
         return 0  # never block startup
 
 
-def refresh_from_bundle(bundled: Path, dest: Path) -> bool:
+def refresh_from_bundle(bundled: Path, dest: Path, same_import: bool = False) -> bool:
     """Replace the catalogue tables of `dest` with the bundled ones when the bundle holds a newer import.
 
     Done in place, in one write transaction, so running servers see either catalogue and the user's
     cached analyses and answers stay as they are. A database whose own import is newer (the user
-    imported a CSV) is kept. Studies re-fetched by get_study revert to the bundled row.
+    imported a CSV) is kept. Studies re-fetched by get_study revert to the bundled row. same_import also
+    takes a bundle whose import equals dest's: a snapshot bringing the distributed facts that the bundled
+    catalogue of the same exports was shipped without (spec v1.36).
     """
     new = latest_import(bundled, immutable=True)
     if not new or not dest.is_file():
         return False
-    if not (latest_import(dest) or "") < new:
+    mine = latest_import(dest) or ""
+    if not (mine < new or (same_import and mine == new)):
         merge_bundle_observations(bundled, dest)  # a newer package may ship backfill for the same catalogue
         return False
     try:
@@ -968,7 +983,7 @@ def refresh_from_bundle(bundled: Path, dest: Path) -> bool:
                 db.execute("BEGIN IMMEDIATE")
                 # Re-check under the write lock: another process may have refreshed meanwhile.
                 current = db.execute("SELECT MAX(imported_at) FROM imports").fetchone()[0]
-                if current and current >= new:
+                if current and (current > new or (current == new and not same_import)):
                     db.rollback()
                     return False
                 tables = list(CATALOGUE_TABLES)

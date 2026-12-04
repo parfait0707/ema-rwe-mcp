@@ -1352,3 +1352,11 @@ PDF 取得先ディレクトリ名から X/Y が推測可能だった（P）、�
 - 未確認：1000000352 と 47368 の事実は無い。11/02 から ehr の種別が外れた 4 研究の事実は、そのまま配る（種別は 12/04 のエクスポートで決まる）。
 - 公開：整合性の監査（v0.7.0 以降の変更は本ファイルだけ、古い版の記述 0、切れたリンク 0、`scripts/check.py` は全項目が通った）の後、`gh release create data-20261204 --latest=false` で公開した。取り直して `--verify` が通った（`verified 20261204`、3,402 研究）。
 - 利用者の側の確認：公開済みの data-20261102 を展開した DB を `EMA_DB_PATH` に指定し、`update-catalogue --check` が `available`（current 20261102、latest 20261204）、`update-catalogue` が `updated`、次の `--check` が `up_to_date` を返した。その DB で `facts --source-type` は、claims 33,871 件（566 研究のうち事実なし 12）、ehr 32,503 件（663 研究のうち 12）、registry 18,993 件（403 研究のうち 15）を返し、事実のある研究はすべて `prebuilt` だった。今回抽出した 8 研究も `prebuilt` で返った（24〜56 件）。
+
+## 2026-12-04 配る事実を外した同梱 DB（spec v1.36）
+
+- 理由：配る事実を載せたスナップショット（data-20261204 は 130 MB）は GitHub の 1 ファイル 100 MB を超え、手順どおり `--unpack-to data/ema.sqlite3` で同梱すると次のリリースでコミットできない。表を外すだけでは、同じ取り込みの時刻を持つ同梱 DB から始めたサーバーに事実が届かない（v1.35 の判定は手元より新しい取り込みだけを取る）。
+- 実装：`snapshot.drop_prebuilt_facts`（表を消して `VACUUM`、表の無いスナップショットは変えない）を `--unpack-to` で呼ぶ。`catalogue_update` は、取り込みの時刻が manifest の `latest_import` と同じで、manifest の `prebuilt_facts` が 1 以上で手元の行数と違うときもスナップショットを取り、`refresh_from_bundle(..., same_import=True)` で当てる。
+- テスト：`test_unpacking_for_a_release_drops_the_distributed_facts`、`test_a_bundle_shipped_without_the_facts_takes_them_from_the_snapshot_once`、`test_a_snapshot_without_facts_of_the_same_exports_stays_up_to_date` を足し、既存の `--unpack-to` のテストに `prebuilt_facts_dropped == 0`（公開したファイルと同じハッシュ）を足した。
+- 実データ：公開済みの data-20261204 を `--verify --unpack-to` で展開すると、`prebuilt_facts_dropped` 126,850、DB 47.7 MB（研究 3,402、`integrity_check` ok、表なし）。その DB の複製を `EMA_DB_PATH` に指定し、実際の GitHub に対して `update-catalogue --check` が `available`（current・latest とも 20261204）、`update-catalogue` が `updated`、事実 126,850 行が入り、次の `--check` は `up_to_date` だった。
+- 未確認：利用者データフォルダの DB が起動時に自動で当てる経路は、CLI の `update-catalogue` で代えた（同じ `update_catalogue` を通る）。同梱 DB の置き換えそのものは、次のアプリのリリースで行う。

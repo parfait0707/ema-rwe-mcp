@@ -180,3 +180,24 @@ def verify_snapshot(manifest: dict, packed: Path, target: Path) -> Path:
         target.unlink(missing_ok=True)
         raise
     return target
+
+
+def drop_prebuilt_facts(database: Path) -> int:
+    """Remove the distributed facts from a verified snapshot that becomes the bundled catalogue (spec v1.36):
+    with them it exceeds GitHub's 100 MB per file. Without the table, a refresh from the bundle leaves a
+    user's facts as they are, and the server takes them from the published snapshot of the same exports.
+    Returns the rows removed; a snapshot without the table is left byte for byte as published."""
+    db = sqlite3.connect(database)
+    try:
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='prebuilt_facts'"
+        ).fetchone():
+            return 0
+        removed = db.execute("SELECT COUNT(*) FROM prebuilt_facts").fetchone()[0]
+        db.execute("DROP TABLE prebuilt_facts")  # its index goes with it
+        db.commit()
+        db.execute("VACUUM")
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # all of it in the one file that is moved
+        return removed
+    finally:
+        db.close()
