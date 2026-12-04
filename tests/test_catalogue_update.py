@@ -115,6 +115,40 @@ def test_the_same_exports_rebuilt_later_are_applied_once(settings, github, expor
     assert update_catalogue(settings, client=github.client())["result"] == "up_to_date"
 
 
+def test_a_bundle_shipped_without_the_facts_takes_them_from_the_snapshot_once(
+    settings,
+    exports,  # noqa: F811
+    tmp_path,
+):
+    """The bundled catalogue is the published snapshot without its distributed facts (spec v1.36): a server
+    seeded from it takes the snapshot of the same exports for the facts, and only once."""
+    from test_evidence_store import row
+
+    from ema_rwe.snapshot import drop_prebuilt_facts, verify_snapshot
+    from ema_rwe.storage import prebuilt_fact_count
+
+    Repository(tmp_path / "facts.sqlite3").replace_prebuilt_facts({"123"}, [row("a"), row("b")])
+    manifest = build_snapshot(exports, "20261101", tmp_path / "out", None, tmp_path / "facts.sqlite3")
+    packed = tmp_path / "out" / manifest["compressed"]["name"]
+    seeded = verify_snapshot(manifest, packed, tmp_path / "bundle.sqlite3")
+    assert drop_prebuilt_facts(seeded) == 2
+    settings.db_path.write_bytes(seeded.read_bytes())
+    github = GitHub(manifest, packed.read_bytes())
+    assert current_snapshot(settings.db_path) == "20261101" and prebuilt_fact_count(settings.db_path) == 0
+    check = update_catalogue(settings, apply=False, client=github.client())
+    assert check["result"] == "available"
+    assert update_catalogue(settings, client=github.client())["result"] == "updated"
+    assert prebuilt_fact_count(settings.db_path) == manifest["prebuilt_facts"] == 2
+    assert update_catalogue(settings, client=github.client())["result"] == "up_to_date"
+
+
+def test_a_snapshot_without_facts_of_the_same_exports_stays_up_to_date(settings, github):
+    """No facts published: a bundle of the same exports is not taken again for them."""
+    assert github.manifest["prebuilt_facts"] == 0
+    assert update_catalogue(settings, client=github.client())["result"] == "updated"
+    assert update_catalogue(settings, client=github.client())["result"] == "up_to_date"
+
+
 def test_a_manifest_without_latest_import_of_the_same_date_is_up_to_date(settings, github):
     assert update_catalogue(settings, client=github.client())["result"] == "updated"
     del github.manifest["latest_import"]

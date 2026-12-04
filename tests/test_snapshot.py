@@ -125,6 +125,7 @@ def test_the_script_keeps_the_verified_database_for_an_application_release(expor
         check=False,
     )
     assert kept.returncode == 0 and json.loads(kept.stdout)["unpacked_to"] == str(bundled)
+    assert json.loads(kept.stdout)["prebuilt_facts_dropped"] == 0  # no facts: the file stays as published
     # The bundled catalogue is now the published snapshot itself, and nothing else is left beside it
     assert sha256_file(bundled) == manifest["database"]["sha256"]
     assert [p.name for p in bundled.parent.iterdir()] == ["ema.sqlite3"]
@@ -199,3 +200,42 @@ def test_a_snapshot_carries_the_distributed_facts_of_its_studies(exports, tmp_pa
     assert build_snapshot(exports, "20261101", tmp_path / "plain", None)["prebuilt_facts"] == 0
     with pytest.raises(RWEError, match="No facts database"):
         build_snapshot(exports, "20261101", tmp_path / "missing", None, tmp_path / "nowhere.sqlite3")
+
+
+def test_unpacking_for_a_release_drops_the_distributed_facts(exports, tmp_path):
+    """--unpack-to keeps the verified catalogue without prebuilt_facts, which would take the bundled database
+    over GitHub's 100 MB per file; a newer bundle without the table leaves a user's facts alone (spec v1.36)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from test_evidence_store import row
+
+    from ema_rwe.storage import latest_import, prebuilt_fact_count
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "build_catalogue_snapshot.py"
+    facts = Repository(tmp_path / "facts.sqlite3")
+    facts.replace_prebuilt_facts({"123"}, [row("a"), row("b")])
+    manifest = build_snapshot(exports, "20261101", tmp_path / "out", None, tmp_path / "facts.sqlite3")
+    bundled = tmp_path / "data" / "ema.sqlite3"
+    bundled.parent.mkdir()
+    kept = subprocess.run(
+        [sys.executable, script, "--verify", tmp_path / "out", "--unpack-to", bundled],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert kept.returncode == 0 and json.loads(kept.stdout)["prebuilt_facts_dropped"] == 2
+    assert [p.name for p in bundled.parent.iterdir()] == ["ema.sqlite3"]
+    assert Repository(bundled).study_count() == manifest["studies_total"]
+    assert prebuilt_fact_count(bundled) == 0 and Repository(bundled).prebuilt_facts() == []
+    # A user's database of the same exports that holds the facts keeps them through a refresh from this bundle
+    user = tmp_path / "user.sqlite3"
+    user.write_bytes(
+        verify_snapshot(
+            manifest, tmp_path / "out" / manifest["compressed"]["name"], tmp_path / "u.sqlite3"
+        ).read_bytes()
+    )
+    assert latest_import(user) == latest_import(bundled) and prebuilt_fact_count(user) == 2
+    assert refresh_from_bundle(bundled, user) is False and prebuilt_fact_count(user) == 2
+    assert refresh_from_bundle(bundled, user, same_import=True) is True and prebuilt_fact_count(user) == 2

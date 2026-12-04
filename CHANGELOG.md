@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Bundled catalogue without distributed facts (spec v1.36): `build_catalogue_snapshot.py --verify --unpack-to`
+  drops the `prebuilt_facts` table (with it a snapshot exceeds GitHub's 100 MB per file) and reports
+  `prebuilt_facts_dropped`. A server whose catalogue has the same import as the published snapshot but not
+  its facts (one seeded from such a bundle) takes that snapshot once for the facts.
+
 ## 0.7.0 (2026-12-03)
 
 Distributed facts for claims, ehr and registry: the catalogue snapshot data-20261102 was rebuilt with

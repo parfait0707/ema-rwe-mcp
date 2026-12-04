@@ -2,7 +2,7 @@
 
 エンドユーザー（このMCPを使って研究を調べる人）向けの使い方は[README.md](README.md)を参照してください。本ファイルはこのMCPサーバー自体を開発・改修する人向けの内部仕様です。
 
-公開しているバージョンは0.7.0です（内部では0.1〜1.35の仕様の段階を経ています）。仕様は`docs/spec/v0.1.md`〜`v1.35.md`、呼出元向けの手順は[docs/mcp-workflow.md](docs/mcp-workflow.md)、開発ルールは[AGENTS.md](AGENTS.md)を基準にします。
+公開しているバージョンは0.7.0です（内部では0.1〜1.36の仕様の段階を経ています）。仕様は`docs/spec/v0.1.md`〜`v1.36.md`、呼出元向けの手順は[docs/mcp-workflow.md](docs/mcp-workflow.md)、開発ルールは[AGENTS.md](AGENTS.md)を基準にします。
 
 ## 開発用セットアップ（checkout）
 
@@ -116,7 +116,7 @@ wheelにはカタログDB、EMA医薬品辞書、呼出元手順書を同梱し�
 既定DBのカタログは2つの経路で更新します。どちらもカタログの表の置き換えは`storage.refresh_from_bundle`が行い、失敗したときは理由をstderrにwarningとして記録して元のカタログのまま動きます。
 
 1. 新しいバージョンのパッケージが同梱するDB。1プロセスにつき1回確認します。
-2. GitHub Releasesに公開した月ごとのスナップショット（`catalogue_update.py`、spec v1.18、v1.26）。サーバーは起動時にデーモンスレッドで確かめ（1日1回まで）、検証してから取り込みます。終了はこのスレッドを待ちません。作業フォルダはDBと同じフォルダの`ema-rwe-update-*`で、止まった更新が残したもの（6時間より古いもの）は次の更新の開始時に消えます。同じ日付のスナップショットは、manifestの`latest_import`が手元のDBの最新の取込より新しいとき（同じエクスポートからの作り直し）だけ取り込みます。`latest_import`の無いmanifestは`up_to_date`です（spec v1.35）。
+2. GitHub Releasesに公開した月ごとのスナップショット（`catalogue_update.py`、spec v1.18、v1.26）。サーバーは起動時にデーモンスレッドで確かめ（1日1回まで）、検証してから取り込みます。終了はこのスレッドを待ちません。作業フォルダはDBと同じフォルダの`ema-rwe-update-*`で、止まった更新が残したもの（6時間より古いもの）は次の更新の開始時に消えます。同じ日付のスナップショットは、manifestの`latest_import`が手元のDBの最新の取込より新しいとき（同じエクスポートからの作り直し）だけ取り込みます。`latest_import`の無いmanifestは`up_to_date`です（spec v1.35）。取り込みが同じでも、manifestの`prebuilt_facts`が1以上で手元の事実の行数と違えば取り込みます（事実を外した同梱DBから始めたとき。spec v1.36）。
 
 - 同梱DBの取込日時が新しければカタログの表だけをトランザクションで更新します。配布する事実（`prebuilt_facts`）は、それを持つスナップショットのときだけ置き換えます。スキーマのバージョンが同じでなければ更新せず、利用者のCSVが新しい場合も保持します。
 - PDF由来の事実は`protocol_observations`に分離して保持します。手元にない項目を補い、医薬品の補完値は出所ごとに`EXPOSURE_RULES`のバージョンが新しい場合だけ置き換えます。
@@ -129,7 +129,7 @@ wheelにはカタログDB、EMA医薬品辞書、呼出元手順書を同梱し�
 
 1. `.gitignore`を再確認する（現状は`data/`配下のうちカタログDB・医薬品辞書・辞書の記入例・関連語の判定記録の4ファイルと`imports/`の空フォルダだけを追跡し、他はすべて除外。PDF・DB・キャッシュ・`.env`・`docs/agent_brief/`・`docs/agent_report/`も除外済み）。
 2. リリースタグ（`v<pyproject.tomlのバージョン>`）を打つ。手順は[docs/release.md](docs/release.md)。
-3. 月ごとのカタログはアプリとは別に`data-<YYYYMMDD>`のリリースとして公開する（`scripts/build_catalogue_snapshot.py`、手順は同じ文書）。利用者のデータフォルダのDBは、サーバーが起動時に公開スナップショットを取り込む（spec v1.18）。同梱DBはアプリのリリースのときに最新のスナップショットで置き換える。同梱DBが最新のスナップショットと同じ日付のエクスポートから作ったものなら、置き換えずにそのまま使う（spec v1.19、docs/release.md）。
+3. 月ごとのカタログはアプリとは別に`data-<YYYYMMDD>`のリリースとして公開する（`scripts/build_catalogue_snapshot.py`、手順は同じ文書）。利用者のデータフォルダのDBは、サーバーが起動時に公開スナップショットを取り込む（spec v1.18）。同梱DBはアプリのリリースのときに最新のスナップショットで置き換える（`--unpack-to`は配る事実の表を外して置き、サーバーが起動後に同じスナップショットから事実を取る。spec v1.36）。同梱DBが最新のスナップショットと同じ日付のエクスポートから作ったものなら、置き換えずにそのまま使う（spec v1.19、docs/release.md）。
 
 PyPI公開やGitHub Releaseへのwheel添付など他の配布経路の比較検討は[docs/research/202609160750_mcp_distribution.md](docs/research/202609160750_mcp_distribution.md)を参照してください。
 
@@ -308,7 +308,7 @@ CLIは`uv run ema-rwe <サブコマンド> --help`で確認できます（例：
 
 | ファイル | 内容 |
 |---|---|
-| [docs/spec/v0.1.md](docs/spec/v0.1.md)〜[v1.35.md](docs/spec/v1.35.md) | 段階的に追加した要件の仕様。変更に関係する版を読む |
+| [docs/spec/v0.1.md](docs/spec/v0.1.md)〜[v1.36.md](docs/spec/v1.36.md) | 段階的に追加した要件の仕様。変更に関係する版を読む |
 | [docs/mcp-workflow.md](docs/mcp-workflow.md) | 呼出元エージェント向けの完全な手順（英語） |
 | [docs/search-logic.md](docs/search-logic.md) | 検索語の展開・医薬品照合・順位付け |
 | [docs/benchmarks/20261009-codex-app.md](docs/benchmarks/20261009-codex-app.md) | Codex Appの4例とMCP実行時間の定義 |

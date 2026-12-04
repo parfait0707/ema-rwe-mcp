@@ -14,7 +14,8 @@ non-interventional studies, and every reference criterion is still found in thei
 leaving the files, when that fails: do not publish before it passes (--skip-gold to leave it out). --verify DIR checks a downloaded
 snapshot (manifest.json and the gzip in DIR) against its manifest; with --unpack-to FILE the verified
 database is kept there (for an application release: --unpack-to data/ema.sqlite3 makes the bundled
-catalogue the published snapshot itself).
+catalogue the published snapshot itself, without its distributed facts, which would take it over GitHub's
+100 MB per file; the server takes them from the published snapshot. spec v1.36).
 """
 
 import argparse
@@ -28,7 +29,7 @@ import tempfile
 from pathlib import Path
 
 from ema_rwe.domain import RWEError
-from ema_rwe.snapshot import build_snapshot, verify_snapshot
+from ema_rwe.snapshot import build_snapshot, drop_prebuilt_facts, verify_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -121,12 +122,14 @@ def verify(folder: Path, unpack_to: Path | None = None) -> int:
                 manifest, folder / manifest["compressed"]["name"], Path(work) / "check.sqlite3"
             )
             if unpack_to:
+                dropped = drop_prebuilt_facts(checked)
                 for leftover in (unpack_to.with_name(unpack_to.name + suffix) for suffix in ("-wal", "-shm")):
                     leftover.unlink(missing_ok=True)  # of the database being replaced
                 checked.replace(unpack_to)
         summary = {"verified": manifest["snapshot_id"], "studies_total": manifest["studies_total"]}
         if unpack_to:
             summary["unpacked_to"] = str(unpack_to)
+            summary["prebuilt_facts_dropped"] = dropped
     except (OSError, ValueError, KeyError, TypeError) as exc:
         exc = RWEError("SNAPSHOT_INVALID", f"Cannot read the snapshot in {folder}: {exc}")
         print(json.dumps(exc.as_dict(), ensure_ascii=False), file=sys.stderr)

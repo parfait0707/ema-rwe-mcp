@@ -26,7 +26,7 @@ from platformdirs import user_data_path
 from .config import REPO_ROOT, Settings
 from .domain import Extraction, RWEError, atomic_write, now
 from .pdf import PARSER_VERSION
-from .storage import SCHEMA_VERSION, Repository, latest_import, refresh_from_bundle
+from .storage import SCHEMA_VERSION, Repository, latest_import, prebuilt_fact_count, refresh_from_bundle
 
 log = logging.getLogger(__name__)
 
@@ -249,8 +249,14 @@ def update_catalogue(
                         "SNAPSHOT_INVALID", "The manifest describes another snapshot than its release."
                     )
             # The same exports rebuilt later (new distributed facts) carry a newer import (spec v1.35).
-            rebuilt = (latest_import(settings.db_path) or "") < str(described.get("latest_import") or "")
-            if current == outcome["latest_snapshot"] and not rebuilt:
+            mine, theirs_import = latest_import(settings.db_path), str(described.get("latest_import") or "")
+            rebuilt = (mine or "") < theirs_import
+            # A bundled catalogue of the same exports ships without the distributed facts (spec v1.36).
+            facts = int(described.get("prebuilt_facts") or 0)
+            lacks_facts = (
+                bool(mine) and mine == theirs_import and 0 < facts != prebuilt_fact_count(settings.db_path)
+            )
+            if current == outcome["latest_snapshot"] and not (rebuilt or lacks_facts):
                 return _record(settings, outcome, "up_to_date")
             needs = _version_tuple(str(described.get("min_app_version", "0")))
             if described.get("schema_version") != SCHEMA_VERSION or needs > _version_tuple(
@@ -281,9 +287,9 @@ def update_catalogue(
                     "SNAPSHOT_INVALID", "The database holds another snapshot than its manifest names."
                 )
             theirs = latest_import(unpacked)
-            if mine and theirs and mine >= theirs:
+            if mine and theirs and (mine > theirs or (mine == theirs and not lacks_facts)):
                 return _record(settings, outcome, "kept_local_import", KEPT_LOCAL_IMPORT)
-            if not refresh_from_bundle(unpacked, settings.db_path):
+            if not refresh_from_bundle(unpacked, settings.db_path, same_import=lacks_facts):
                 return _record(
                     settings, outcome, "not_applied", "The catalogue tables could not be replaced."
                 )
