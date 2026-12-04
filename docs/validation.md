@@ -1341,3 +1341,12 @@ PDF 取得先ディレクトリ名から X/Y が推測可能だった（P）、�
 - 同じフォルダで `update-catalogue` が、同梱 DB（20261102、事実なし）に作り直した data-20261102 を当てた（`applied_snapshot` 20261102、DB 136 MB）。続く確認は `up_to_date`、`latest_app_version` は 0.7.0。`facts --source-type` は claims 33,789 件（560 研究のうち事実なし 8）、ehr 32,506 件（661 研究のうち 10）、registry 18,872 件（396 研究のうち 11）をすべて `prebuilt` で返し、通信は 0 回。
 - 注意：この開発用コンテナは `PYTHONPATH=/workspace/src` を設定しているため、`uvx` で入れたパッケージもチェックアウトのソースを読み、チェックアウトの `data/ema.sqlite3` を更新した。1 回目の確認はこれで無効になり、そのファイルは `git restore` で戻した。公開後の確認は `PYTHONPATH` を外して行う。
 - 未確認：サーバーの起動時に自動で当たる経路（`EMA_CATALOGUE_UPDATE=apply`、1 日 1 回）は CLI の `update-catalogue` で代えた。両方とも `catalogue_update.update_catalogue` を通る。
+
+## 2026-12-04 data-20261204 の作成（spec v1.18、v1.31、v1.35）
+
+- 構造の確認：12/04 の 4 つのエクスポート（全研究、claims、ehr、registry）の列は、11/02 と同じ 126 列で、名前も順も変わっていない。値の形（区切り、日付、Study type）も 11/02 と同じだった。`Study type` はすべて Non-interventional study。直す所は無かった。
+- 取り込み：作業用 DB（利用者データフォルダの DB。先に複製を控えた）に `import-all` で取り込んだ。研究は 3,343 から 3,402 に増えた（claims 826、ehr 930、registry 579）。保存済みの解析 1,197 研究と観測 1,475 件は残った。
+- 新しい研究と改訂：claims、ehr、registry に新しく入りプロトコルを載せる研究は 8 件。そのうち 1000000352 は文字の層が無く（OCR が要る）、47368 はプロトコルの取得で EMA が 404 を返した。残る 6 研究を取得して抽出した。解析済みの研究のうちプロトコルの欄が変わったのは 4 研究だった。1000000985 は Amendment 4 が出たので、取り直して抽出し直した。1000001002 は、前の解析がプロトコルではない Feasibility の文書（カタログから外された）によるもので、プロトコル（Emulation_Protocol_CS6_REV5）から抽出し直した。1000000995 と 1000000989 は、11/30 の解析が既に改訂版の PDF（同じ SHA-256）によるもので、抽出し直さなかった。
+- 抽出：呼出元経路（Sonnet の汎用エージェント、1 研究 1 体、同時 5 体）で 8 研究を保存した。事実は研究あたり 19〜57 件で、拒否を直した回数は 4、外した事実は 0。指示書は registry のものの作業フォルダと題だけを替えた `docs/agent_brief/202612041100_claude_catalogue-20261204-extraction.md`（Git 管理外）。解析済みは 1,203 研究になった。
+- 書き出しと作成：`backfill-protocols --no-download` の後、`export-facts` で 1,203 研究、61,516 件（位置の取れない事実 0）を書き出した。`build_catalogue_snapshot.py 20261204 --facts-from` で作った。研究 3,402、観測 1,490、補完 226、`prebuilt_facts` 126,850 行、DB 130 MB（gzip 27 MB）。抽出の正解データは eligibility・outcomes とも失敗 0。作業用 DB で `extraction_eval.py catalogue --online` は 4 研究とも最新のプロトコルが変わらず、`grade` は 2 つの正解ファイルとも 4/4 が下限を満たし、種類の取り違えは 0。
+- 未確認：1000000352 と 47368 の事実は無い。11/02 から ehr の種別が外れた 4 研究の事実は、そのまま配る（種別は 12/04 のエクスポートで決まる）。
