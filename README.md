@@ -61,30 +61,6 @@ uvがあれば、cloneせずにMCPクライアントへ登録できます。カ�
 
 検索語の詳細は[展開と順位付け](docs/search-logic.md)、ツールの実行手順は[呼出元向け手順書](docs/mcp-workflow.md)を参照してください。
 
-## ユースケースとMCP実行時間
-
-4例とも、Codex Appの呼出元モデルに GPT-6.1 Sol（reasoning effort = medium）を使用しました。
-
-2026-10-09にCodex Appから、追加APIキーなしの呼出元抽出で次の4例を実行しました。カタログは2026-10-01のスナップショット（非介入研究3,314件）です。
-
-ここでは、各ケースの検索開始からPDF解析・比較JSON/Markdown出力までの経過時間から、絞り込み質問の待機時間を引いた値をMCP実行時間と定義します。ミリ秒単位の記録を差し引いてから、秒へ四捨五入しています。
-
-| 質問 | 絞り込み | 初期候補 → 一次判定／解析PDF | MCP実行時間 |
-|---|---|---:|---:|
-| 2型糖尿病×GLP-1×デンマークの研究のinclusion criteria | registry・デンマーク | 7 → 4／3 | 16分57秒 |
-| COPD患者のtiotropium非介入研究のexclusion criteria | 韓国・研究ID 48428 | 39 → 1／1 | 2分04秒 |
-| PAH患者研究の疾患定義に使うコード・時間条件 | claims・ドイツ | 30 → 3／3 | 7分22秒 |
-| PAH患者の実態調査に使われたstudy design | claims・ドイツ | 28 → 3／3 | 7分40秒 |
-
-出力例として、次の内容をPDFから確認しました。
-
-- T2DM・GLP-1：EXCEED、semaglutide研究、FINEGUSTの組入基準。年齢、事前観察期間、新規使用、T2DMやCKDの条件を区別して抽出。残る1件はプロトコル未掲載でした。
-- COPD・tiotropium：韓国のtiotropium＋olodaterol配合剤研究で、過敏症・喘息・他試験参加などの除外基準。指定IDのcatalogue分類はregistryで、「others」という指定より研究IDの選択を優先しました。
-- PAHの定義：成人研究のICD-10 I27.0／I27.2とRHC・薬剤・他PH群除外の組合せ、小児研究のSNOMEDベースのOMOP concept ID集合と事前観察・既往除外条件。
-- PAHの実態調査：成人の後ろ向き縦断コホートと、小児の集団ベースの記述的コホート。PAHが安全性アウトカムとして現れるTAPESTRYは、PAH患者を組み入れる研究としては不適格でした。
-
-質問待機中にも別ケースの作業を進め、ケース3・4は同じPDF解析を共有しました。上記のMCP実行時間には呼出元LLMの読解・ツール操作・再試行と別ケースの作業を含みます。単回の利用実測で、サーバー内のツール実行時間だけを計測した値ではありません。費用と応答の描画時間は未計測です。[計測条件・時刻・算式](docs/benchmarks/20261009-codex-app.md)を参照してください。
-
 ## 検索ロジック
 
 検索はローカルSQLite FTSと保存済み解析を使います。複数語は近傍一致（FTS5 NEAR）で検索し、固有語・役割の列・プロトコル所在などで順位付けします。プロトコル未掲載やテキスト層のない研究も候補から削除しません。
@@ -108,7 +84,7 @@ uvがあれば、cloneせずにMCPクライアントへ登録できます。カ�
 | 呼出元抽出（既定） | Codex／Claude CodeがPDF本文を読み、MCPの`cache_*`で引用検証・保存します。追加のAPIキーは不要ですが、呼出元側の契約・利用量を消費します。 |
 | サーバー側抽出 | `LLM_MODEL`と、`LLM_BACKEND=litellm`または`LLM_BASE_URL`を設定すると、MCPが指定先LLMで抽出します。認証方式に応じた資格情報と、設定先の利用料が必要です。 |
 
-保存スキーマと引用検証は共通です。処理時間・費用・回答品質はモデル、PDF、読み方、キャッシュ状態に依存します。今回の4例は呼出元抽出のみで、両モードを比較した計測ではありません。サーバー側抽出の設定例は[開発ガイド](README_DEV.md#内部litellm経路の設定例)、過去の比較実測は[検証記録](docs/validation.md)にあります。
+保存スキーマと引用検証は共通です。処理時間・費用・回答品質はモデル、PDF、読み方、キャッシュ状態に依存します。サーバー側抽出の設定例は[開発ガイド](README_DEV.md#内部litellm経路の設定例)、過去の比較実測は[検証記録](docs/validation.md)にあります。
 
 ユーザーが触る主な環境変数は次のとおりです（全一覧は[README_DEV.md](README_DEV.md)）。
 
@@ -129,7 +105,7 @@ uvがあれば、cloneせずにMCPクライアントへ登録できます。カ�
 
 アプリ自体の新しいバージョンは自動では入りません。新しいバージョンが公開されると`catalogue_status`の`app_update_available`が知らせます。MCPの設定でバージョンを固定している場合（`@vX.Y.Z`）は、そのタグを書き換えて再起動してください。上の推奨設定のようにバージョンを固定していない場合は、uvが前に取得したバージョンを使い続けるので、`uvx --refresh --from git+https://github.com/parfait0707/ema-rwe-mcp ema-rwe-mcp`を1回実行してから再起動してください。この通知は起動時の確認で得た情報を使うので、`EMA_DB_PATH`を指定した場合、checkoutで動かす場合、`EMA_CATALOGUE_UPDATE=off`の場合は出ません。そのときは`ema-rwe update-catalogue --check`で確かめてください（`off`では、このコマンドの後も通知は出ません）。解析・回答・比較には作成時のアプリのバージョン・カタログの日付・parserのバージョンが記録されます。
 
-同梱DBは2026-11-02の公式CSV exportから作成した非介入研究3,343件です（claims 824件、ehr 926件、registry 575件、タグなし＝others 1,515件。種別は重複します）。新しいバージョンがより新しいDBを同梱している場合、既定の保存先では起動時にカタログを更新し、保存済み解析・回答を保持します。`EMA_DB_PATH`で指定したDBは自動更新の対象外です。
+最新のスナップショットはdata-20261204で、2026-12-04の公式CSV exportから作成した非介入研究3,402件です（claims 826件、ehr 930件、registry 579件、タグなし＝others 1,562件。種別は重複します）。既定の保存先には、上の自動更新でこのスナップショットが届きます。パッケージに同梱したDBは2026-11-02のexportから作成した3,343件のままで、アプリの次のバージョンで最新のスナップショットに置き換えます。
 
 最新の研究を加えたい場合は、[EMA検索ページ](https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_study)のExport Resultsで公式CSVを取得し、`import_catalogue_csv`で取り込みます。検索前に`catalogue_status`で鮮度と種別exportの有無を確認してください。CSV未取込、または期限切れの索引で候補0件の場合には、呼出元がPlaywright MCPの表示ブラウザで公式exportを1回行う経路もあります。ファイル名と取込手順は[開発ガイド](README_DEV.md#カタログ取込の内部仕様)を参照してください。
 
@@ -149,11 +125,11 @@ uvがあれば、cloneせずにMCPクライアントへ登録できます。カ�
 
 ## データの出所とプライバシー
 
-- カタログのスナップショットは [HMA-EMA Catalogues of real-world data sources and studies](https://catalogues.ema.europa.eu/)（accessed November 2026）の公式CSV export（2026-11-02）から作成しています。出典：European Medicines Agency（© EMA）。連絡先の列は取り込まず、索引にも含めていません。
+- カタログのスナップショットは [HMA-EMA Catalogues of real-world data sources and studies](https://catalogues.ema.europa.eu/)（accessed December 2026）の公式CSV exportから作成しています。最新のスナップショットは2026-12-04、同梱DBは2026-11-02のexportです。出典：European Medicines Agency（© EMA）。連絡先の列は取り込まず、索引にも含めていません。
 - 研究の登録内容は製薬企業・研究者・機関が入力したもので、第三者が著作権を持つ場合があります。再利用には[カタログのLegal notice](https://catalogues.ema.europa.eu/legal-notice)と[EMAのLegal notice](https://www.ema.europa.eu/en/about-us/about-website/legal-notice)が適用されます。
 - 医薬品辞書はEMA公式の医薬品データです。独自の疾患・薬剤の言い換えは`data/dictionaries/`のJSON辞書で追加できます（書式は`data/terminology.example.json`）。
 - プロトコルPDFは選択した研究についてのみ、間隔制御・robots確認付きでEMAサイトから取得し、あなたのPCに保存されます。本文はLLM（呼出元のClaude Code/Codex、または設定したサーバー側プロバイダ）へ送信されます。
-- 既定の保存先では、サーバーが起動時（1日1回まで）にGitHubへこのプロジェクトのリリースの一覧を要求し、新しいカタログのスナップショットがあれば本体（約13 MB）を取得します。送るのは通常のHTTPSの要求だけで、質問・検索語・解析結果は送りません。`EMA_CATALOGUE_UPDATE=off`で止められます。
+- 既定の保存先では、サーバーが起動時（1日1回まで）にGitHubへこのプロジェクトのリリースの一覧を要求し、新しいカタログのスナップショットがあれば本体（約27 MB）を取得します。送るのは通常のHTTPSの要求だけで、質問・検索語・解析結果は送りません。`EMA_CATALOGUE_UPDATE=off`で止められます。
 - このツールは研究デザインの参考情報を出典付きで整理するもので、出典の確認なしに研究設計へ転用しないでください。
 
 ## 不具合報告
