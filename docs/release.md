@@ -62,6 +62,7 @@ gh repo edit parfait0707/ema-rwe-mcp --visibility public --accept-visibility-cha
 5. `gh release create data-<YYYYMMDD> --target main --latest=false --title "Catalogue <YYYY-MM-DD>" --notes "Catalogue snapshot of the EMA exports dated <YYYY-MM-DD>; see manifest.json" dist/snapshots/<YYYYMMDD>/ema-catalogue-<YYYYMMDD>.sqlite3.gz dist/snapshots/<YYYYMMDD>/manifest.json`。`--latest=false` で、アプリの最新版の表示を変えない。保守者の Claude Code の環境では、利用者レベルのフック（リポジトリには無い）が、リリースの作成の前に整合性の監査を済ませ、コミットした状態に印を付けることを求める。
 6. 公開したファイルを取り直して照合する：`gh release download data-<YYYYMMDD> -D <一時フォルダ>` の後、`uv run scripts/build_catalogue_snapshot.py --verify <一時フォルダ>`。
 7. 利用者の側から見えることを確かめる：前の日付の DB（手順 1 の時点の複製など）で `uv run ema-rwe update-catalogue --check` が `available` と新しい日付の `latest_snapshot` を返し、`uv run ema-rwe update-catalogue` が `updated` を返す。
+8. `README.md` の「カタログの更新」と「データの出所とプライバシー」にある最新のスナップショットの日付と件数（研究数と種別ごとの件数。others はタグのない研究の数）と、本体の大きさを合わせ、PR でマージする。
 
 同じ日付のスナップショットを作り直したとき（配る事実を足したときなど）は、手順 4 で作り直し、手順 5 の代わりに `gh release upload data-<YYYYMMDD> --clobber <gzip> <manifest.json>` で既存のリリースのファイルを差し替える。差し替える前に、前のファイルを `gh release download data-<YYYYMMDD> -D <控え>` で控える。v0.7.0 以降のサーバーは、manifest の `latest_import` が手元の DB の取り込みより新しければ、同じ日付でも取って当てる（spec v1.35）。手順 7 は、前の作り直しを当てた DB で `update-catalogue --check` が `available` を返すことで確かめる。v0.6 以前は同じ日付を取らない。
 
