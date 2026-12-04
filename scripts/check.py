@@ -40,7 +40,7 @@ BUNDLED = ("ema_rwe/data/ema.sqlite3", "ema_rwe/data/ema-medicines.json", "ema_r
 VERSIONED = {
     "uv.lock": 'name = "ema-rwe-mcp"\nversion = "{v}"',
     "README.md": "**バージョン {v}**",
-    "README_DEV.md": "公開版は{v}",
+    "README_DEV.md": "公開しているバージョンは{v}",
     "src/ema_rwe/config.py": '"ema-rwe-mcp/{v}"',
     ".env.example": "EMA_USER_AGENT=ema-rwe-mcp/{v}",
     ".mcp.json.sample": "ema-rwe-mcp@v{v}",
