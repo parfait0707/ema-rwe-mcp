@@ -53,7 +53,7 @@ PDFは追加要望に従ってユーザーが削除するまで保持する。�
 | `plan_study_search` | 同義語の確認／内部LLMによる検索式の作成 |
 | `list_local_protocols(study_id)` | ローカル保存した各版とID一覧 |
 | `get_protocol_outline(protocol_id, offset=0, limit=100)` | 全文の章一覧。最大200チャンク／回 |
-| `search_protocol_text(protocol_id, query, synonyms=[], limit=10)` | 初回除外した章も含むPDF全文検索。最大30件（`continues` と `beside` の行は `limit` の外で加わる） |
+| `search_protocol_text(protocol_id, query, synonyms=[], limit=10)` | 初回除外した章も含むPDF全文検索。最大30件（`continues` の行は `limit` の外で加わる。`beside` の行は質問に一致したヒットの順位を上げたもので、`limit` に含まれる） |
 | `read_protocol_text(protocol_id, section_id=..., offset=0)` | チャンク全文を読む |
 | `research_protocol(protocol_id, question, force=false)` | 保存回答を再利用、または問い合わせ別の探索を開始 |
 | `cache_protocol_answer(protocol_id, question, answer, reading=None)` | 問い合わせ別の出典付き回答を検証・保存（`reading` は `research_protocol` が返した値。英語以外のプロトコルでは必須） |
@@ -84,14 +84,14 @@ cache_protocol_answer(protocol_id="pdf_...", question="欠測値処理はどう�
 CLIも共通Coreを使用する:
 
 ```powershell
-.venv/Scripts/ema-rwe plan-search "高齢者の出血リスク" --llm
-.venv/Scripts/ema-rwe local-protocols 1000000479
-.venv/Scripts/ema-rwe outline "pdf_..."
-.venv/Scripts/ema-rwe pdf-search "pdf_..." "欠測値処理" --synonym "complete case"
-.venv/Scripts/ema-rwe pdf-read "pdf_..." --start-page 28 --end-page 31
-.venv/Scripts/ema-rwe ask "pdf_..." "欠測値処理はどう計画されていますか？"
-.venv/Scripts/ema-rwe cache-answer "pdf_..." "欠測値処理はどう計画されていますか？" answer.json --reading "<askのreading>"
-.venv/Scripts/ema-rwe cache-headings "pdf_..." headings.json
+uv run ema-rwe plan-search "高齢者の出血リスク" --llm
+uv run ema-rwe local-protocols 1000000479
+uv run ema-rwe outline "pdf_..."
+uv run ema-rwe pdf-search "pdf_..." "欠測値処理" --synonym "complete case"
+uv run ema-rwe pdf-read "pdf_..." --start-page 28 --end-page 31
+uv run ema-rwe ask "pdf_..." "欠測値処理はどう計画されていますか？"
+uv run ema-rwe cache-answer "pdf_..." "欠測値処理はどう計画されていますか？" answer.json --reading "<askのreading>"
+uv run ema-rwe cache-headings "pdf_..." headings.json
 ```
 
 ## LiteLLM経由の内部探索
@@ -116,7 +116,7 @@ MCP設定の `env` に入れる共通設定例（モデルIDは利用可能な�
 }
 ```
 
-これはMCPサーバー設定の `env` オブジェクトの例。READMEの `mcpServers.ema-rwe.env` に設定する。APIキーはリポジトリに保存せず、利用環境の設定に入れる。外部LLMには質問と選択したPDF本文が送信される。
+これはMCPサーバー設定の `env` オブジェクトの例。READMEの `mcpServers.ema-rwe` に `env` キーとして加える。APIキーはリポジトリに保存せず、利用環境の設定に入れる。外部LLMには質問と選択したPDF本文が送信される。
 
 | 接続先 | `LLM_MODEL` | 認証・追加設定 |
 |---|---|---|

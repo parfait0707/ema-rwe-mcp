@@ -88,12 +88,12 @@
 上限は比較開始時のスナップショット。設定変更後はサーバーを再起動し、新しい比較から適用する。このチェックアウトでは`.codex/config.toml`の`mcp_servers.ema-rwe.env`で変更できる。他の呼出元はMCPプロセスの環境変数で指定する。
 
 ```powershell
-.venv/Scripts/ema-rwe compare "NVAF患者の定義" --query NVAF --query "non-valvular atrial fibrillation" --prefer-source-type claims --source-role cohort
-.venv/Scripts/ema-rwe comparison cmp_返却されたID --study-id 123 --study-id 456
+uv run ema-rwe compare "NVAF患者の定義" --query NVAF --query "non-valvular atrial fibrillation" --prefer-source-type claims --source-role cohort
+uv run ema-rwe comparison cmp_返却されたID --study-id 123 --study-id 456
 ```
 
 ## キャッシュ更新と保全
 
 DB schemaは6。`analysis_history`表に、解析の無効化・置換時に旧JSONを退避する。古いschema／PDF／抽出設定の解析は最新として再利用しない。新スキーマで再抽出するため、初回は同じPDFの再読解が発生する。旧PDFと質問別回答も保持する。
 
-Studies CSVにtype列がない場合は、取得済みの公式分類とその由来・確認日時を保持し、PDF解析も消さない。Data Sources CSVの継続登録と名称結合は不要（カタログの種別タグは、Data source typeで絞ったStudies exportから付ける）。2026-09-12のData Sources結合調査レポートは調査履歴として残し、元CSVフォルダはユーザーの依頼で削除した。
+Studies CSVにtype列がない場合は、取得済みの公式分類とその由来・確認日時を保持し、PDF解析も消さない。Data Sources CSVの継続登録と名称結合は不要（カタログの種別タグは、Data source typeで絞ったStudies exportから付ける）。2026-09-12の[Data Sources結合調査レポート](data-source-linkage-20260912.md)は調査履歴として残し、元CSVフォルダはユーザーの依頼で削除した。
