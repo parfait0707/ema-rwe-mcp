@@ -83,19 +83,19 @@ PDF検索にはさらに`protocol_id`を指定します。CLIも`--code "ICD-10:
 
 `refresh_drug_dictionary()`（CLI: `ema-rwe refresh-drugs`）で[公式EMA医薬品JSON](https://www.ema.europa.eu/en/about-us/about-website/download-website-data-json-data-format)を取得します。ヒト用医薬品の`name_of_medicine`、`international_non_proprietary_name_common_name`、`atc_code_human`を対応付け、出典URLと更新日を保持します。EMAの欄名がINN／common nameなので、すべてを厳密なWHO INNと断定せず、その区別をJSONにも残します。
 
-成分名の末尾の塩・エステル・水和物の語（`hydrochloride`、`choline`、`diolamine` など）は、基名でも製品を引ける検索キーを足すだけで、製品の成分の組み合わせは変えません（`SALT_WORDS`）。別の製品系列を分ける語（`disoproxil` と `alafenamide` など）は塩とみなしません（`NOT_SALT_WORDS`）。辞書を更新すると、どちらの一覧にも無い末尾の語のうち「X W」と「X」の両方が成分名にあるものを `salt_word_candidates` として返します。一覧への追加は、出典と検索の変化を添えたコードレビューで行い、自動では加えません。
+成分名の末尾の塩・エステル・水和物の語（`hydrochloride`、`choline`、`diolamine` など）は、基名でも製品を引ける検索キーを足すだけで、製品の成分の組み合わせは変えません（`SALT_WORDS`）。別の製品系列を分ける語（`disoproxil` と `alafenamide` など）は塩とみなしません（`NOT_SALT_WORDS`）。`refresh_drug_dictionary`は、どちらの一覧にも無い末尾の語のうち「X W」と「X」の両方が成分名にあるものを `salt_word_candidates` として返します。一覧への追加は、出典と検索の変化を添えたコードレビューで行い、自動では加えません。
 
-保存先は`EMA_DRUG_DICTIONARY_PATH`、未設定時はDBと同じフォルダの`ema-medicines.json`です（チェックアウトとwheelには`data/ema-medicines.json`を同梱）。7日間は再利用し、`force=true`で再取得できます。取得した原本とSHA256を利用し、不正な応答で旧辞書を上書きしません。通常の研究・PDF検索はローカル辞書を読み、通信しません。未取得・7日経過は`clinical.drugs.needs_refresh`に表示します。
+保存先は`EMA_DRUG_DICTIONARY_PATH`、未設定時はDBと同じフォルダの`ema-medicines.json`です（チェックアウトとwheelには`data/ema-medicines.json`を同梱）。7日間は再利用し、`force=true`で再取得できます。取得した原本とSHA256を利用し、不正な応答で旧辞書を上書きしません。通常の研究・PDF検索はローカル辞書を読み、通信しません。未取得・7日経過は`clinical.drugs.needs_refresh`（`search_studies`と`compare_protocols`の既定の要約では`drugs_need_refresh`）に表示します。
 
 ### 名前で照合する（v1.1）
 
 医薬品の照合の主キーは名前です。ATCコードは名前どうしをつなぐ内部の手がかりとしてだけ使い、情報源をまたいでコードで照合しません。カタログの検索に使うのは名前と、カタログに記載のある第4レベルのクラスコード（`category_terms`）だけです。
 
-- **EMA医薬品辞書**：製品名とINN／common nameを、成分の組み合わせ全体が同じ製品どうしで双方向に展開します（例：`Eliquis`→`apixaban`、`apixaban`→`Eliquis`）。`compare_protocols`では、検索語を1つの医薬品名として語全体で照合し、長い語の一部では展開しません（GLP-1受容体作動薬の語からglucagonの製品へは展開しない）。`search_studies`の5語以上の自由文では、文中の医薬品名も拾います。
+- **EMA医薬品辞書**：製品名とINN／common nameを、成分の組み合わせ全体が同じ製品どうしで双方向に展開します（例：`Eliquis`→`apixaban`、`apixaban`→`Eliquis`）。`compare_protocols`では、検索語を1つの医薬品名として語全体で照合し、長い語の一部では展開しません（GLP-1受容体作動薬の語からglucagonの製品へは展開しない）。`search_studies`は語の長さによらず、検索語の文中に現れる医薬品名も拾います。
 - **名前の比べ方**：名前は単語の単位で比べ、単語の内部の文字列では照合しません（fosaprepitantはaprepitantと別の薬）。名前を成分に分けるのは括弧の外の区切り（`/`、`+`、`,`、`;`、`and`、`with`）だけで、`papillomavirus (human types 16, 18)`は1成分です。製品名の末尾の`(previously ...)`を外した名前（`Icandra`など）も、名前全体の照合で引けます（成分の組が異なる製品にまたがる名前は使いません）。
 - **塩の語**：検索語や辞書の名前の末尾の塩・エステル・水和物の語（citrate、maleate、hydrochlorideなど。カタログとEMA辞書に「X W」と「X」がともに現れる語Wから作った一覧）は、語全体の照合のときだけ除いて照合します（例：tofacitinib citrate→tofacitinibの製品、dabigatran etexilate→dabigatran）。検索の手がかりで、塩と遊離体を同じ製剤とはみなしません。
 - **辞書のATCコード**：EMA辞書の記録が持つATCコードは、カタログの検索語や`code_searches`にしません（辞書のコードがカタログでは別の薬に付いていることがあるため）。取得したプロトコルPDFの本文検索（`search_protocol_text`）のヒントにだけ使うので、PDF本文にINNやATCしかない箇所は見つけられます。
-- 検索結果の`query_expansion.clinical.drugs`に候補製品、成分構成、出典、辞書版、件数と打切りの有無を返します。
+- `plan_study_search`と`search_studies(detail="full")`の`query_expansion.clinical.drugs`に候補製品、成分構成、出典、辞書版、件数と打切りの有無を返します。
 
 ### カタログの記載による成分とクラスの展開（v1.0）
 

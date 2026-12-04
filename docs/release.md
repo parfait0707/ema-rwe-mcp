@@ -53,7 +53,7 @@ gh repo edit parfait0707/ema-rwe-mcp --visibility public --accept-visibility-cha
 
 カタログはアプリの版とは別に、月ごとのスナップショットとして GitHub Releases に公開する（[計画](research/202610081527_code_data_versioning_plan.md)。段階 1〜5 は実装済み）。利用者のサーバーは、起動時に確かめて取り込む（spec v1.18）。`data/ema.sqlite3` は月ごとにはコミットしない（spec v1.19。アプリのリリースのときに、上の手順で最新のスナップショットに置き換える）。
 
-作業はリポジトリの外の作業用フォルダで行う（`<作業>` と書く）。`EMA_DB_PATH=<作業>/ema.sqlite3` と `EMA_IMPORT_DIR=<作業>/imports` を設定しておく。
+作業はリポジトリの外の作業用フォルダで行う（`<作業>` と書く）。`EMA_DB_PATH=<作業>/ema.sqlite3`、`EMA_IMPORT_DIR=<作業>/imports`、`EMA_PROTOCOL_DIR=<checkout>/data/protocols` を設定しておく（抽出の正解データのプロトコルを、手順 4 の確認と採点が同じフォルダから読むため）。
 
 1. 作業用の DB を、最新の公開済みスナップショットにする：`uv run ema-rwe update-catalogue`。前のスナップショットの補完の結果（プロトコルから補った医薬品）が、この DB に入る。
 2. EMA の検索ページから、全研究と claims、ehr、registry の 4 つを同じ日にエクスポートし、`<作業>/imports/studies/<YYYYMMDD>_all_export-data.csv` と `<作業>/imports/source_type/<YYYYMMDD>_<種別>_export-data.csv` に置く。
@@ -66,12 +66,12 @@ gh repo edit parfait0707/ema-rwe-mcp --visibility public --accept-visibility-cha
 
 同じ日付のスナップショットを作り直したとき（配る事実を足したときなど）は、手順 4 で作り直し、手順 5 の代わりに `gh release upload data-<YYYYMMDD> --clobber <gzip> <manifest.json>` で既存のリリースのファイルを差し替える。差し替える前に、前のファイルを `gh release download data-<YYYYMMDD> -D <控え>` で控える。v0.7.0 以降のサーバーは、manifest の `latest_import` が手元の DB の取り込みより新しければ、同じ日付でも取って当てる（spec v1.35）。手順 7 は、前の作り直しを当てた DB で `update-catalogue --check` が `available` を返すことで確かめる。v0.6 以前は同じ日付を取らない。
 
-スナップショットのスキーマの版がアプリと違うと、利用者のサーバーは取り込まず、`app_update_required` を記録する。スキーマを変えるアプリの版を出したら、その版でスナップショットを作り直して公開する。
+スナップショットのスキーマの版がアプリと違うとき、または manifest の `min_app_version` が動いているアプリより新しいとき、利用者のサーバーは取り込まず、`app_update_required` を記録する。スキーマを変えるアプリの版を出したら、その版でスナップショットを作り直して公開する。
 
 ## 公開後の確認
 
 1. 資格情報のない環境で `uvx --from git+https://github.com/parfait0707/ema-rwe-mcp@vX.Y.Z ema-rwe --help` が動く。
-2. `.mcp.json.sample` をコピーした Claude Code から `catalogue_status` が応答する。`status` は同梱のエクスポートの取り込みから `EMA_CATALOGUE_TTL_SECONDS`（既定 30 日）以内なら `current`、それ以降は `stale` が正常。
+2. `.mcp.json.sample` をコピーした Claude Code から `catalogue_status` が応答する。`status` は、取り込んだすべてのエクスポート（全研究と種別ごと）が取り込みから `EMA_CATALOGUE_TTL_SECONDS`（既定 30 日）以内なら `current`、どれかが過ぎていれば `stale` が正常。
 3. README の Issues リンクが開く。Issue テンプレートは必要に応じて追加する。
 
 ## 公開後に残る作業
